@@ -1,7 +1,7 @@
 name: vesper_player
 description: "暮音 Vesper — 极简离线本地音频与 VTT/LRC 台词播放器"
 publish_to: 'none'
-version: 1.1.0+2
+version: 1.2.0+3
 
 environment:
   sdk: ^3.10.0

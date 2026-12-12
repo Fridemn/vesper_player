@@ -9,6 +9,7 @@ class DirectoryPlaylist {
     required this.rootPath,
     required this.tracks,
     this.coverPath,
+    this.albumImages = const [],
   });
 
   final String directoryPath;
@@ -17,8 +18,10 @@ class DirectoryPlaylist {
   final String rootPath;
   final List<AudioTrack> tracks;
   final String? coverPath;
+  final List<String> albumImages;
 
   int get trackCount => tracks.length;
+  int get imageCount => albumImages.length;
 
   bool get hasVtt => tracks.any(
     (t) => t.subtitles.any((s) => s.format == SubtitleFormat.vtt),
@@ -33,6 +36,7 @@ class DirectoryPlaylist {
   DirectoryPlaylist copyWith({
     List<AudioTrack>? tracks,
     String? coverPath,
+    List<String>? albumImages,
   }) {
     return DirectoryPlaylist(
       directoryPath: directoryPath,
@@ -41,6 +45,7 @@ class DirectoryPlaylist {
       rootPath: rootPath,
       tracks: tracks ?? this.tracks,
       coverPath: coverPath ?? this.coverPath,
+      albumImages: albumImages ?? this.albumImages,
     );
   }
 }

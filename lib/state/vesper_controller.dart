@@ -150,6 +150,26 @@ class VesperController extends ChangeNotifier {
   Duration get sleepRemaining => _sleepRemaining;
   bool get hasSleepTimer => _sleepTimerType != SleepTimerType.off;
 
+  // --- 音乐相册背景轮播 ---
+  AlbumBackdropSettings _albumSettings = const AlbumBackdropSettings();
+  int _albumImageIndex = 0;
+  String? _lastAlbumFolderPath;
+  Timer? _albumSlideshowTimer;
+
+  AlbumBackdropSettings get albumSettings => _albumSettings;
+  List<String> get currentAlbumImages => currentTrack?.albumImages ?? const [];
+  int get albumImageIndex {
+    final imgs = currentAlbumImages;
+    if (imgs.isEmpty) return 0;
+    return _albumImageIndex.clamp(0, imgs.length - 1);
+  }
+
+  String? get currentAlbumImagePath {
+    final imgs = currentAlbumImages;
+    if (imgs.isEmpty) return null;
+    return imgs[albumImageIndex];
+  }
+
   // --- 内部订阅与节流 ---
   final List<StreamSubscription<dynamic>> _subs = [];
   DateTime _lastPositionSaveTime = DateTime.fromMillisecondsSinceEpoch(0);
@@ -164,6 +184,7 @@ class VesperController extends ChangeNotifier {
     _manualSubtitles = _storage.loadManualSubtitles();
     _subtitleOffsetsMs = _storage.loadSubtitleOffsetsMs();
     _subtitleStyle = _storage.loadSubtitleStyle();
+    _albumSettings = _storage.loadAlbumSettings();
     _playbackMode = _storage.loadPlaybackMode();
     _speed = _storage.loadPlaybackSpeed();
 
@@ -224,6 +245,7 @@ class VesperController extends ChangeNotifier {
     _subs.add(
       _audio.playingStream.listen((playing) {
         _isPlaying = playing;
+        _syncAlbumSlideshowTimer();
         notifyListeners();
       }),
     );
@@ -347,6 +369,7 @@ class VesperController extends ChangeNotifier {
             rootPath: entry.key,
             tracks: tracks,
             coverPath: tracks.first.coverPath,
+            albumImages: tracks.first.albumImages,
           ),
         );
       }
@@ -431,6 +454,16 @@ class VesperController extends ChangeNotifier {
     _duration = Duration.zero;
     _activeCueIndex = -1;
     _anchorCueIndex = -1;
+
+    // 同目录切歌时延续相册当前图片进度，跨目录时从第一张开始
+    if (_lastAlbumFolderPath != track.folderPath) {
+      _lastAlbumFolderPath = track.folderPath;
+      _albumImageIndex = 0;
+    } else if (track.albumImages.isNotEmpty &&
+        _albumImageIndex >= track.albumImages.length) {
+      _albumImageIndex = 0;
+    }
+    _syncAlbumSlideshowTimer();
     notifyListeners();
 
     await _storage.saveLastTrackPath(track.path);
@@ -780,6 +813,62 @@ class VesperController extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ==================== 音乐相册背景控制 ====================
+
+  Future<void> updateAlbumSettings(AlbumBackdropSettings settings) async {
+    _albumSettings = settings;
+    await _storage.saveAlbumSettings(settings);
+    _syncAlbumSlideshowTimer();
+    notifyListeners();
+  }
+
+  void nextAlbumImage() {
+    final imgs = currentAlbumImages;
+    if (imgs.length <= 1) return;
+    _albumImageIndex = (_albumImageIndex + 1) % imgs.length;
+    _syncAlbumSlideshowTimer();
+    notifyListeners();
+  }
+
+  void previousAlbumImage() {
+    final imgs = currentAlbumImages;
+    if (imgs.length <= 1) return;
+    _albumImageIndex = (_albumImageIndex - 1 + imgs.length) % imgs.length;
+    _syncAlbumSlideshowTimer();
+    notifyListeners();
+  }
+
+  void selectAlbumImage(int index) {
+    final imgs = currentAlbumImages;
+    if (imgs.isEmpty) return;
+    _albumImageIndex = index.clamp(0, imgs.length - 1);
+    _syncAlbumSlideshowTimer();
+    notifyListeners();
+  }
+
+  void _syncAlbumSlideshowTimer() {
+    _albumSlideshowTimer?.cancel();
+    _albumSlideshowTimer = null;
+
+    final imgs = currentAlbumImages;
+    if (!_albumSettings.enabled ||
+        !_isPlaying ||
+        imgs.length <= 1 ||
+        _albumSettings.intervalSeconds <= 0) {
+      return;
+    }
+
+    _albumSlideshowTimer = Timer.periodic(
+      Duration(seconds: _albumSettings.intervalSeconds),
+      (_) {
+        final list = currentAlbumImages;
+        if (list.length <= 1) return;
+        _albumImageIndex = (_albumImageIndex + 1) % list.length;
+        notifyListeners();
+      },
+    );
+  }
+
   // ==================== 睡眠定时 ====================
 
   void setSleepCountdown(Duration duration) {
@@ -973,6 +1062,7 @@ class VesperController extends ChangeNotifier {
   @override
   void dispose() {
     _sleepTicker?.cancel();
+    _albumSlideshowTimer?.cancel();
     for (final s in _subs) {
       s.cancel();
     }

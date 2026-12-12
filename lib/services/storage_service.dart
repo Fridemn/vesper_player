@@ -22,6 +22,7 @@ class StorageService {
   static const _keyPlaybackSpeed = 'vesper_playback_speed_v1';
   static const _keyThemeMode = 'vesper_theme_mode_v1';
   static const _keyLastTrackPath = 'vesper_last_track_path_v1';
+  static const _keyAlbumSettings = 'vesper_album_settings_v1';
 
   static Future<StorageService> init() async {
     final prefs = await SharedPreferences.getInstance();
@@ -169,4 +170,19 @@ class StorageService {
 
   Future<void> saveLastTrackPath(String path) =>
       _prefs.setString(_keyLastTrackPath, path);
+
+  AlbumBackdropSettings loadAlbumSettings() {
+    final raw = _prefs.getString(_keyAlbumSettings);
+    if (raw == null || raw.isEmpty) return const AlbumBackdropSettings();
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) {
+        return AlbumBackdropSettings.fromJson(decoded);
+      }
+    } catch (_) {}
+    return const AlbumBackdropSettings();
+  }
+
+  Future<void> saveAlbumSettings(AlbumBackdropSettings settings) =>
+      _prefs.setString(_keyAlbumSettings, jsonEncode(settings.toJson()));
 }

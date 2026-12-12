@@ -57,6 +57,10 @@ void main() {
         File(p.join(dirA.path, '01_intro.mp3')).writeAsBytesSync([1, 2, 3]);
         File(p.join(dirA.path, '01_intro.vtt')).writeAsStringSync('WEBVTT\n\n00:01.000 --> 00:02.000\nHi');
         File(p.join(dirA.path, '02_rain.mp3')).writeAsBytesSync([1, 2, 3]);
+        File(p.join(dirA.path, 'img10.jpg')).writeAsBytesSync([1, 2, 3]);
+        File(p.join(dirA.path, 'img2.jpg')).writeAsBytesSync([1, 2, 3]);
+        final cgDir = Directory(p.join(dirA.path, 'CG'))..createSync();
+        File(p.join(cgDir.path, 'img1.png')).writeAsBytesSync([1, 2, 3]);
 
         File(p.join(dirB.path, 'track1.flac')).writeAsBytesSync([1, 2, 3]);
         File(p.join(dirB.path, 'track1.lrc')).writeAsStringSync('[00:01.00]Hello');
@@ -68,6 +72,12 @@ void main() {
         expect(groups.map((g) => g.name).toList(), ['AlbumA', 'AlbumB', 'Vol1']);
         expect(groups[0].trackCount, 2);
         expect(groups[0].hasVtt, isTrue);
+        expect(groups[0].imageCount, 3);
+        expect(
+          groups[0].albumImages.map(p.basename).toList(),
+          ['img1.png', 'img2.jpg', 'img10.jpg'],
+        );
+        expect(groups[0].tracks.first.albumImages.length, 3);
         expect(groups[1].trackCount, 1);
         expect(groups[1].hasLrc, isTrue);
         expect(groups[2].relativePath.contains('Series / Vol1'), isTrue);

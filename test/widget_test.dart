@@ -4,9 +4,16 @@ import 'package:vesper_player/models/audio_track.dart';
 import 'package:vesper_player/models/playback_settings.dart';
 import 'package:vesper_player/models/subtitle_cue.dart';
 import 'package:vesper_player/theme/vesper_theme.dart';
+import 'package:vesper_player/ui/widgets/album_photo_backdrop.dart';
 import 'package:vesper_player/ui/widgets/subtitle_view.dart';
 
 void main() {
+  test('ImageAspectResolver classifies landscape, portrait, and square ratios', () {
+    expect(ImageAspectResolver.classify(16 / 9), PhotoOrientation.landscape);
+    expect(ImageAspectResolver.classify(9 / 16), PhotoOrientation.portrait);
+    expect(ImageAspectResolver.classify(1.0), PhotoOrientation.square);
+  });
+
   testWidgets('SubtitleView renders cues and triggers tap-to-seek callback', (
     tester,
   ) async {

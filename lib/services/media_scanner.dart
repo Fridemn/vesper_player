@@ -102,6 +102,10 @@ class MediaScanner {
       manualSubtitlePath: manualSubtitlePath,
     );
 
+    final sortedImages = [...siblingImages]..sort(
+      (a, b) => naturalCompare(p.basename(a), p.basename(b)),
+    );
+
     return AudioTrack(
       path: filePath,
       title: p.basenameWithoutExtension(filePath),
@@ -109,7 +113,8 @@ class MediaScanner {
       folderName: p.basename(parentDir.path),
       extension: ext.replaceFirst('.', '').toUpperCase(),
       subtitles: matched,
-      coverPath: _pickFolderCover(siblingImages),
+      coverPath: _pickFolderCover(sortedImages),
+      albumImages: sortedImages,
       fileSizeBytes: stat.size,
     );
   }
@@ -160,7 +165,17 @@ class MediaScanner {
     subDirs.sort((a, b) => naturalCompare(p.basename(a.path), p.basename(b.path)));
 
     if (audioFiles.isNotEmpty && seenDirPaths.add(dir.path)) {
-      final coverPath = _pickFolderCover(imagePaths);
+      // 收集本目录图片，以及仅含图片（不含音频）的附属插画子目录图片（如 CG / images / booklet）
+      final albumImages = [...imagePaths];
+      for (final sub in subDirs) {
+        final subOnlyImages = await _collectImageOnlySubdir(sub);
+        albumImages.addAll(subOnlyImages);
+      }
+      albumImages.sort(
+        (a, b) => naturalCompare(p.basename(a), p.basename(b)),
+      );
+
+      final coverPath = _pickFolderCover(albumImages);
       final folderName = p.basename(dir.path);
       final tracks = <AudioTrack>[];
 
@@ -187,6 +202,7 @@ class MediaScanner {
             extension: ext.replaceFirst('.', '').toUpperCase(),
             subtitles: matched,
             coverPath: coverPath,
+            albumImages: albumImages,
             fileSizeBytes: fileSize,
           ),
         );
@@ -206,6 +222,7 @@ class MediaScanner {
             rootPath: rootPath,
             tracks: tracks,
             coverPath: coverPath,
+            albumImages: albumImages,
           ),
         );
       }
@@ -299,6 +316,32 @@ class MediaScanner {
     });
 
     return scored.map((e) => e.candidate).toList();
+  }
+
+  /// 若直接子目录仅包含图片而不含音频/深层目录（例如 CG/、插画/），自动归入所属专辑相册
+  static Future<List<String>> _collectImageOnlySubdir(Directory subDir) async {
+    final foundImages = <String>[];
+    try {
+      await for (final entity in subDir.list(followLinks: false)) {
+        final name = p.basename(entity.path);
+        if (name.startsWith('.')) continue;
+        if (entity is Directory) {
+          return const [];
+        }
+        if (entity is File) {
+          final ext = p.extension(name).toLowerCase();
+          if (audioExtensions.contains(ext)) {
+            return const [];
+          }
+          if (imageExtensions.contains(ext)) {
+            foundImages.add(entity.path);
+          }
+        }
+      }
+    } catch (_) {
+      return const [];
+    }
+    return foundImages;
   }
 
   static String? _pickFolderCover(List<String> imagePaths) {

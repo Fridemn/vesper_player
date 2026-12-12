@@ -287,8 +287,9 @@ class _LibraryPageState extends State<LibraryPage> {
                         child: GridView.builder(
                           padding: const EdgeInsets.fromLTRB(14, 8, 14, 118),
                           gridDelegate:
-                              const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 2,
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount:
+                                MediaQuery.sizeOf(context).width >= 640 ? 4 : 2,
                             crossAxisSpacing: 12,
                             mainAxisSpacing: 14,
                             childAspectRatio: 0.78,
@@ -437,7 +438,9 @@ class _DirectoryGalleryCard extends StatelessWidget {
                     Row(
                       children: [
                         Text(
-                          '${dirPlaylist.trackCount} 首',
+                          dirPlaylist.imageCount > 1
+                              ? '${dirPlaylist.trackCount} 首 · ${dirPlaylist.imageCount} 图'
+                              : '${dirPlaylist.trackCount} 首',
                           style: TextStyle(
                             color: c.textMuted,
                             fontSize: 11.5,
@@ -571,7 +574,9 @@ class DirectoryDetailPage extends StatelessWidget {
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              '${dp.trackCount} 首音频 · ${dp.subtitledTrackCount} 首含台词',
+                              dp.imageCount > 0
+                                  ? '${dp.trackCount} 首音频 · ${dp.subtitledTrackCount} 首台词 · ${dp.imageCount} 张相册图'
+                                  : '${dp.trackCount} 首音频 · ${dp.subtitledTrackCount} 首含台词',
                               style: TextStyle(
                                 color: c.textSecondary,
                                 fontSize: 12.5,

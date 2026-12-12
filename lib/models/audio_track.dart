@@ -41,6 +41,7 @@ class AudioTrack {
     required this.extension,
     this.subtitles = const [],
     this.coverPath,
+    this.albumImages = const [],
     this.fileSizeBytes = 0,
   });
 
@@ -51,9 +52,11 @@ class AudioTrack {
   final String extension;
   final List<SubtitleCandidate> subtitles;
   final String? coverPath;
+  final List<String> albumImages;
   final int fileSizeBytes;
 
   bool get hasSubtitles => subtitles.isNotEmpty;
+  bool get hasAlbumImages => albumImages.isNotEmpty;
 
   SubtitleCandidate? get primarySubtitle =>
       subtitles.isEmpty ? null : subtitles.first;
@@ -61,6 +64,7 @@ class AudioTrack {
   AudioTrack copyWith({
     List<SubtitleCandidate>? subtitles,
     String? coverPath,
+    List<String>? albumImages,
   }) {
     return AudioTrack(
       path: path,
@@ -70,6 +74,7 @@ class AudioTrack {
       extension: extension,
       subtitles: subtitles ?? this.subtitles,
       coverPath: coverPath ?? this.coverPath,
+      albumImages: albumImages ?? this.albumImages,
       fileSizeBytes: fileSizeBytes,
     );
   }

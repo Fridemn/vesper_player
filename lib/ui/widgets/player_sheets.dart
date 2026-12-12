@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../../models/audio_track.dart';
@@ -361,6 +362,204 @@ Future<void> showSubtitleSettingsSheet(
                       selected: style.showTimestamps,
                       onTap: () => controller.updateSubtitleStyle(
                         style.copyWith(showTimestamps: !style.showTimestamps),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}
+
+Future<void> showAlbumBackdropSheet(
+  BuildContext context,
+  VesperController controller,
+) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (ctx) => ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final c = context.vesper;
+        final settings = controller.albumSettings;
+        final images = controller.currentAlbumImages;
+        final activeIdx = controller.albumImageIndex;
+        const intervals = [
+          (sec: 6, label: '6 秒'),
+          (sec: 10, label: '10 秒'),
+          (sec: 15, label: '15 秒'),
+          (sec: 30, label: '30 秒'),
+          (sec: 0, label: '固定当前'),
+        ];
+
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(22, 16, 22, 22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _SheetHandle(color: c.border),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Text(
+                      '音乐相册背景',
+                      style: TextStyle(
+                        color: c.textPrimary,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (images.isNotEmpty) ...[
+                      const SizedBox(width: 8),
+                      Text(
+                        '${activeIdx + 1} / ${images.length}',
+                        style: TextStyle(
+                          color: c.spectrumCyan,
+                          fontSize: 12.5,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                    const Spacer(),
+                    if (images.length > 1) ...[
+                      IconButton(
+                        onPressed: controller.previousAlbumImage,
+                        icon: Icon(
+                          Icons.chevron_left_rounded,
+                          color: c.textSecondary,
+                        ),
+                        visualDensity: VisualDensity.compact,
+                        tooltip: '上一张',
+                      ),
+                      IconButton(
+                        onPressed: controller.nextAlbumImage,
+                        icon: Icon(
+                          Icons.chevron_right_rounded,
+                          color: c.textSecondary,
+                        ),
+                        visualDensity: VisualDensity.compact,
+                        tooltip: '下一张',
+                      ),
+                    ],
+                  ],
+                ),
+                if (images.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    height: 64,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: images.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 8),
+                      itemBuilder: (_, idx) {
+                        final selected = idx == activeIdx;
+                        return GestureDetector(
+                          onTap: () => controller.selectAlbumImage(idx),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            width: 64,
+                            height: 64,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: selected ? c.spectrumGold : c.border,
+                                width: selected ? 2.0 : 0.8,
+                              ),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: Image.file(
+                              File(images[idx]),
+                              fit: BoxFit.cover,
+                              cacheWidth: 160,
+                              errorBuilder: (_, _, _) => Icon(
+                                Icons.broken_image_outlined,
+                                color: c.textMuted,
+                                size: 20,
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 18),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _ChoicePill(
+                      label: settings.enabled ? '相册背景：开' : '相册背景：关',
+                      selected: settings.enabled,
+                      onTap: () => controller.updateAlbumSettings(
+                        settings.copyWith(enabled: !settings.enabled),
+                      ),
+                    ),
+                    _ChoicePill(
+                      label: '按图比例自动横竖屏',
+                      selected: settings.autoRotateByAspect,
+                      onTap: () => controller.updateAlbumSettings(
+                        settings.copyWith(
+                          autoRotateByAspect: !settings.autoRotateByAspect,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  '轮播间隔',
+                  style: TextStyle(color: c.textSecondary, fontSize: 13.5),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final item in intervals)
+                      _ChoicePill(
+                        label: item.label,
+                        selected: settings.intervalSeconds == item.sec,
+                        onTap: () => controller.updateAlbumSettings(
+                          settings.copyWith(intervalSeconds: item.sec),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Text(
+                      '背景压暗',
+                      style: TextStyle(color: c.textSecondary, fontSize: 13.5),
+                    ),
+                    Expanded(
+                      child: Slider(
+                        value: settings.scrimOpacity,
+                        min: 0.25,
+                        max: 0.82,
+                        onChanged: (v) => controller.updateAlbumSettings(
+                          settings.copyWith(scrimOpacity: v),
+                        ),
+                      ),
+                    ),
+                    SizedBox(
+                      width: 38,
+                      child: Text(
+                        '${(settings.scrimOpacity * 100).round()}%',
+                        textAlign: TextAlign.end,
+                        style: TextStyle(
+                          color: c.textMuted,
+                          fontSize: 12,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
                       ),
                     ),
                   ],

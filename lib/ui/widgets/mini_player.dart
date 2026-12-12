@@ -51,23 +51,39 @@ class MiniPlayer extends StatelessWidget {
                       SizedBox(
                         width: 40,
                         height: 40,
-                        child: track.coverPath != null
-                            ? ClipRRect(
-                                borderRadius: BorderRadius.circular(10),
+                        child: Builder(
+                          builder: (_) {
+                            final thumbPath = controller.albumSettings.enabled
+                                ? (controller.currentAlbumImagePath ??
+                                    track.coverPath)
+                                : track.coverPath;
+                            if (thumbPath == null) {
+                              return SpectralArtwork(
+                                seed: track.folderPath,
+                                borderRadius: 10,
+                              );
+                            }
+                            return ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 600),
                                 child: Image.file(
-                                  File(track.coverPath!),
+                                  File(thumbPath),
+                                  key: ValueKey(thumbPath),
                                   fit: BoxFit.cover,
+                                  width: 40,
+                                  height: 40,
                                   cacheWidth: 100,
+                                  gaplessPlayback: true,
                                   errorBuilder: (_, _, _) => SpectralArtwork(
                                     seed: track.folderPath,
                                     borderRadius: 10,
                                   ),
                                 ),
-                              )
-                            : SpectralArtwork(
-                                seed: track.folderPath,
-                                borderRadius: 10,
                               ),
+                            );
+                          },
+                        ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
