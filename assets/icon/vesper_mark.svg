@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="spectrumMain" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFF2B2"/>
+      <stop offset="18%" stop-color="#FFCA61"/>
+      <stop offset="40%" stop-color="#FF5568"/>
+      <stop offset="66%" stop-color="#5B4AE6"/>
+      <stop offset="88%" stop-color="#3BA7F0"/>
+      <stop offset="100%" stop-color="#5DF4DE"/>
+    </linearGradient>
+
+    <linearGradient id="spectrumSoft" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFE082" stop-opacity="0.82"/>
+      <stop offset="38%" stop-color="#F24E6E" stop-opacity="0.72"/>
+      <stop offset="72%" stop-color="#4A52E8" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#56F0DA" stop-opacity="0.88"/>
+    </linearGradient>
+
+    <linearGradient id="rimStroke" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFF6CC" stop-opacity="0.85"/>
+      <stop offset="45%" stop-color="#FF7885" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#7DF9E8" stop-opacity="0.75"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Centered translucent spectral mark (transparent background for UI & adaptive foreground) -->
+  <g transform="translate(256, 256) scale(0.84) translate(-256, -256)">
+    <ellipse cx="186" cy="256" rx="108" ry="122" fill="url(#spectrumSoft)" opacity="0.22"/>
+    <ellipse cx="220" cy="256" rx="100" ry="126" fill="url(#spectrumSoft)" opacity="0.34"/>
+    <ellipse cx="256" cy="256" rx="90" ry="130" fill="url(#spectrumMain)" opacity="0.54"/>
+    <ellipse cx="294" cy="256" rx="74" ry="132" fill="url(#spectrumMain)" opacity="0.74"/>
+    <ellipse cx="332" cy="256" rx="44" ry="132" fill="url(#spectrumMain)" opacity="0.92"/>
+    <ellipse cx="332" cy="256" rx="44" ry="132" fill="none" stroke="url(#rimStroke)" stroke-width="2.5"/>
+    <ellipse cx="364" cy="256" rx="14" ry="122" fill="url(#spectrumMain)" opacity="0.9"/>
+  </g>
+</svg>

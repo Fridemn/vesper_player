@@ -328,8 +328,20 @@ Future<void> showSubtitleSettingsSheet(
                   ],
                 ),
                 const SizedBox(height: 8),
-                Row(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
+                    _ChoicePill(
+                      label: '繁转简',
+                      selected: style.convertTraditionalToSimplified,
+                      onTap: () => controller.updateSubtitleStyle(
+                        style.copyWith(
+                          convertTraditionalToSimplified:
+                              !style.convertTraditionalToSimplified,
+                        ),
+                      ),
+                    ),
                     _ChoicePill(
                       label: '居中排版',
                       selected: style.textAlign == TextAlign.center,
@@ -337,7 +349,6 @@ Future<void> showSubtitleSettingsSheet(
                         style.copyWith(textAlign: TextAlign.center),
                       ),
                     ),
-                    const SizedBox(width: 8),
                     _ChoicePill(
                       label: '左对齐',
                       selected: style.textAlign == TextAlign.left,
@@ -345,7 +356,6 @@ Future<void> showSubtitleSettingsSheet(
                         style.copyWith(textAlign: TextAlign.left),
                       ),
                     ),
-                    const SizedBox(width: 8),
                     _ChoicePill(
                       label: '时间标记',
                       selected: style.showTimestamps,

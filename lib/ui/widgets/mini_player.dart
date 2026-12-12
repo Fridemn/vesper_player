@@ -3,8 +3,9 @@ import 'package:flutter/material.dart';
 
 import '../../state/vesper_controller.dart';
 import '../../theme/vesper_theme.dart';
+import 'spectral_artwork.dart';
 
-/// 底部极简悬浮播放条：展示曲名与实时同步台词预览
+/// 底部悬浮胶囊播放条：展示曲名、实时同步台词与光谱渐变进度细线
 class MiniPlayer extends StatelessWidget {
   const MiniPlayer({
     super.key,
@@ -29,7 +30,7 @@ class MiniPlayer extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
       child: Material(
-        color: c.surfaceElevated,
+        color: c.surfaceElevated.withValues(alpha: 0.96),
         borderRadius: BorderRadius.circular(18),
         clipBehavior: Clip.antiAlias,
         elevation: 0,
@@ -44,32 +45,28 @@ class MiniPlayer extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 10, 8, 9),
+                  padding: const EdgeInsets.fromLTRB(11, 9, 8, 9),
                   child: Row(
                     children: [
-                      Container(
+                      SizedBox(
                         width: 40,
                         height: 40,
-                        decoration: BoxDecoration(
-                          color: c.accentSoft,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        clipBehavior: Clip.antiAlias,
                         child: track.coverPath != null
-                            ? Image.file(
-                                File(track.coverPath!),
-                                fit: BoxFit.cover,
-                                cacheWidth: 100,
-                                errorBuilder: (_, _, _) => Icon(
-                                  Icons.graphic_eq_rounded,
-                                  color: c.accent,
-                                  size: 20,
+                            ? ClipRRect(
+                                borderRadius: BorderRadius.circular(10),
+                                child: Image.file(
+                                  File(track.coverPath!),
+                                  fit: BoxFit.cover,
+                                  cacheWidth: 100,
+                                  errorBuilder: (_, _, _) => SpectralArtwork(
+                                    seed: track.folderPath,
+                                    borderRadius: 10,
+                                  ),
                                 ),
                               )
-                            : Icon(
-                                Icons.graphic_eq_rounded,
-                                color: c.accent,
-                                size: 20,
+                            : SpectralArtwork(
+                                seed: track.folderPath,
+                                borderRadius: 10,
                               ),
                       ),
                       const SizedBox(width: 12),
@@ -103,7 +100,7 @@ class MiniPlayer extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: previewLine != null
-                                      ? c.accent.withValues(alpha: 0.9)
+                                      ? c.spectrumCyan.withValues(alpha: 0.92)
                                       : c.textMuted,
                                   fontSize: 12,
                                 ),
@@ -126,12 +123,7 @@ class MiniPlayer extends StatelessWidget {
                     ],
                   ),
                 ),
-                LinearProgressIndicator(
-                  value: progress,
-                  minHeight: 2,
-                  backgroundColor: Colors.transparent,
-                  valueColor: AlwaysStoppedAnimation<Color>(c.accent),
-                ),
+                SpectralHairlineProgress(value: progress, height: 2.2),
               ],
             ),
           ),

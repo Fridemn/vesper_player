@@ -24,24 +24,29 @@ class SubtitleStyleSettings {
     this.lineHeight = 1.65,
     this.textAlign = TextAlign.center,
     this.showTimestamps = false,
+    this.convertTraditionalToSimplified = true,
   });
 
   final double fontSize;
   final double lineHeight;
   final TextAlign textAlign;
   final bool showTimestamps;
+  final bool convertTraditionalToSimplified;
 
   SubtitleStyleSettings copyWith({
     double? fontSize,
     double? lineHeight,
     TextAlign? textAlign,
     bool? showTimestamps,
+    bool? convertTraditionalToSimplified,
   }) {
     return SubtitleStyleSettings(
       fontSize: fontSize ?? this.fontSize,
       lineHeight: lineHeight ?? this.lineHeight,
       textAlign: textAlign ?? this.textAlign,
       showTimestamps: showTimestamps ?? this.showTimestamps,
+      convertTraditionalToSimplified:
+          convertTraditionalToSimplified ?? this.convertTraditionalToSimplified,
     );
   }
 
@@ -50,6 +55,7 @@ class SubtitleStyleSettings {
     'lineHeight': lineHeight,
     'alignCenter': textAlign == TextAlign.center,
     'showTimestamps': showTimestamps,
+    'convertT2S': convertTraditionalToSimplified,
   };
 
   factory SubtitleStyleSettings.fromJson(Map<String, dynamic> json) {
@@ -61,6 +67,7 @@ class SubtitleStyleSettings {
           ? TextAlign.center
           : TextAlign.left,
       showTimestamps: json['showTimestamps'] as bool? ?? false,
+      convertTraditionalToSimplified: json['convertT2S'] as bool? ?? true,
     );
   }
 }

@@ -1,4 +1,6 @@
+import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:vesper_player/models/audio_track.dart';
 import 'package:vesper_player/services/media_scanner.dart';
 
@@ -42,6 +44,36 @@ void main() {
       final titles = ['track10', 'track2', 'track1', 'track20', 'track3'];
       titles.sort(MediaScanner.naturalCompare);
       expect(titles, ['track1', 'track2', 'track3', 'track10', 'track20']);
+    });
+
+    test('scanDirectoryPlaylists preserves separate subdirectories as distinct playlists', () async {
+      final tempRoot = await Directory.systemTemp.createTemp('vesper_scan_test_');
+      try {
+        final dirA = Directory(p.join(tempRoot.path, 'AlbumA'))..createSync();
+        final dirB = Directory(p.join(tempRoot.path, 'AlbumB'))..createSync();
+        final nested = Directory(p.join(tempRoot.path, 'Series', 'Vol1'))
+          ..createSync(recursive: true);
+
+        File(p.join(dirA.path, '01_intro.mp3')).writeAsBytesSync([1, 2, 3]);
+        File(p.join(dirA.path, '01_intro.vtt')).writeAsStringSync('WEBVTT\n\n00:01.000 --> 00:02.000\nHi');
+        File(p.join(dirA.path, '02_rain.mp3')).writeAsBytesSync([1, 2, 3]);
+
+        File(p.join(dirB.path, 'track1.flac')).writeAsBytesSync([1, 2, 3]);
+        File(p.join(dirB.path, 'track1.lrc')).writeAsStringSync('[00:01.00]Hello');
+
+        File(p.join(nested.path, 'ep1.wav')).writeAsBytesSync([1, 2, 3]);
+
+        final groups = await MediaScanner.scanDirectoryPlaylists([tempRoot.path]);
+        expect(groups.length, 3);
+        expect(groups.map((g) => g.name).toList(), ['AlbumA', 'AlbumB', 'Vol1']);
+        expect(groups[0].trackCount, 2);
+        expect(groups[0].hasVtt, isTrue);
+        expect(groups[1].trackCount, 1);
+        expect(groups[1].hasLrc, isTrue);
+        expect(groups[2].relativePath.contains('Series / Vol1'), isTrue);
+      } finally {
+        await tempRoot.delete(recursive: true);
+      }
     });
   });
 }

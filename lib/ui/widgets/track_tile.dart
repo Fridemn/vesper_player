@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/audio_track.dart';
 import '../../theme/vesper_theme.dart';
+import 'spectral_artwork.dart';
 
 class TrackTile extends StatelessWidget {
   const TrackTile({
@@ -11,6 +12,7 @@ class TrackTile extends StatelessWidget {
     required this.isCurrent,
     required this.isPlaying,
     required this.onTap,
+    this.indexNumber,
     this.onMoreTap,
     this.trailing,
   });
@@ -19,6 +21,7 @@ class TrackTile extends StatelessWidget {
   final bool isCurrent;
   final bool isPlaying;
   final VoidCallback onTap;
+  final int? indexNumber;
   final VoidCallback? onMoreTap;
   final Widget? trailing;
 
@@ -29,16 +32,50 @@ class TrackTile extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(14),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: isCurrent
+            ? BoxDecoration(
+                color: c.surfaceElevated.withValues(alpha: 0.72),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: c.spectrumCoral.withValues(alpha: 0.26),
+                  width: 0.8,
+                ),
+              )
+            : null,
         child: Row(
           children: [
-            _TrackCover(
-              coverPath: track.coverPath,
-              isCurrent: isCurrent,
-              isPlaying: isPlaying,
-            ),
-            const SizedBox(width: 14),
+            if (indexNumber != null)
+              SizedBox(
+                width: 30,
+                child: isCurrent
+                    ? Icon(
+                        isPlaying
+                            ? Icons.graphic_eq_rounded
+                            : Icons.pause_rounded,
+                        color: c.spectrumGold,
+                        size: 18,
+                      )
+                    : Text(
+                        indexNumber!.toString().padLeft(2, '0'),
+                        style: TextStyle(
+                          color: c.textMuted,
+                          fontSize: 12,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+              )
+            else ...[
+              _TrackThumb(
+                coverPath: track.coverPath,
+                seed: track.folderPath,
+                isCurrent: isCurrent,
+                isPlaying: isPlaying,
+              ),
+              const SizedBox(width: 13),
+            ],
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -48,23 +85,26 @@ class TrackTile extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: isCurrent ? c.accent : c.textPrimary,
-                      fontSize: 15,
-                      fontWeight: isCurrent ? FontWeight.w600 : FontWeight.w500,
+                      color: isCurrent ? c.spectrumGold : c.textPrimary,
+                      fontSize: 14.5,
+                      fontWeight: isCurrent ? FontWeight.w600 : FontWeight.w400,
                       letterSpacing: 0.1,
                     ),
                   ),
-                  const SizedBox(height: 5),
+                  const SizedBox(height: 4),
                   Row(
                     children: [
                       Flexible(
                         child: Text(
-                          '${track.folderName} · ${track.extension}',
+                          indexNumber != null
+                              ? track.extension
+                              : '${track.folderName} · ${track.extension}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: c.textMuted,
-                            fontSize: 12,
+                            fontSize: 11.5,
+                            letterSpacing: 0.3,
                           ),
                         ),
                       ),
@@ -85,7 +125,11 @@ class TrackTile extends StatelessWidget {
             else if (onMoreTap != null)
               IconButton(
                 onPressed: onMoreTap,
-                icon: Icon(Icons.more_horiz_rounded, color: c.textMuted, size: 20),
+                icon: Icon(
+                  Icons.more_horiz_rounded,
+                  color: c.textMuted,
+                  size: 19,
+                ),
                 visualDensity: VisualDensity.compact,
                 tooltip: '更多操作',
               ),
@@ -96,14 +140,16 @@ class TrackTile extends StatelessWidget {
   }
 }
 
-class _TrackCover extends StatelessWidget {
-  const _TrackCover({
+class _TrackThumb extends StatelessWidget {
+  const _TrackThumb({
     required this.coverPath,
+    required this.seed,
     required this.isCurrent,
     required this.isPlaying,
   });
 
   final String? coverPath;
+  final String seed;
   final bool isCurrent;
   final bool isPlaying;
 
@@ -111,53 +157,39 @@ class _TrackCover extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.vesper;
 
-    return Container(
-      width: 44,
-      height: 44,
-      decoration: BoxDecoration(
-        color: isCurrent ? c.accentSoft : c.surfaceElevated,
-        borderRadius: BorderRadius.circular(11),
-        border: Border.all(
-          color: isCurrent ? c.accent.withValues(alpha: 0.45) : c.border,
-          width: 0.9,
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
+    return SizedBox(
+      width: 42,
+      height: 42,
       child: Stack(
         fit: StackFit.expand,
         children: [
           if (coverPath != null)
-            Image.file(
-              File(coverPath!),
-              fit: BoxFit.cover,
-              cacheWidth: 120,
-              errorBuilder: (_, _, _) => _fallbackIcon(c),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Image.file(
+                File(coverPath!),
+                fit: BoxFit.cover,
+                cacheWidth: 110,
+                errorBuilder: (_, _, _) =>
+                    SpectralArtwork(seed: seed, borderRadius: 10),
+              ),
             )
           else
-            _fallbackIcon(c),
+            SpectralArtwork(seed: seed, borderRadius: 10),
           if (isCurrent)
             Container(
-              color: Colors.black.withValues(alpha: coverPath != null ? 0.42 : 0),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.48),
+                borderRadius: BorderRadius.circular(10),
+              ),
               alignment: Alignment.center,
               child: Icon(
-                isPlaying
-                    ? Icons.graphic_eq_rounded
-                    : Icons.pause_rounded,
-                color: c.accent,
-                size: 20,
+                isPlaying ? Icons.graphic_eq_rounded : Icons.pause_rounded,
+                color: c.spectrumGold,
+                size: 19,
               ),
             ),
         ],
-      ),
-    );
-  }
-
-  Widget _fallbackIcon(VesperColors c) {
-    return Center(
-      child: Icon(
-        Icons.music_note_rounded,
-        size: 19,
-        color: isCurrent ? Colors.transparent : c.textMuted,
       ),
     );
   }
@@ -181,17 +213,17 @@ class _SubtitleFormatBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
       decoration: BoxDecoration(
-        color: tint.withValues(alpha: 0.14),
+        color: tint.withValues(alpha: 0.13),
         borderRadius: BorderRadius.circular(5),
-        border: Border.all(color: tint.withValues(alpha: 0.3), width: 0.7),
+        border: Border.all(color: tint.withValues(alpha: 0.32), width: 0.7),
       ),
       child: Text(
         label,
         style: TextStyle(
           color: tint,
-          fontSize: 10,
+          fontSize: 9.5,
           fontWeight: FontWeight.w600,
-          letterSpacing: 0.5,
+          letterSpacing: 0.7,
         ),
       ),
     );

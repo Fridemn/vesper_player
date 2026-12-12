@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// 暮音 Vesper 色彩与排版主题（暗夜护眼暮色 + 暖纸浅色）
+/// 暮音 Vesper 色彩系统 —— Nucleo 光谱极简主义（深邃曜石黑底 + 透光棱镜光谱）
 class VesperColors extends ThemeExtension<VesperColors> {
   const VesperColors({
     required this.background,
@@ -14,6 +14,10 @@ class VesperColors extends ThemeExtension<VesperColors> {
     required this.textMuted,
     required this.vttBadge,
     required this.lrcBadge,
+    required this.spectrumGold,
+    required this.spectrumCoral,
+    required this.spectrumIndigo,
+    required this.spectrumCyan,
   });
 
   final Color background;
@@ -27,33 +31,55 @@ class VesperColors extends ThemeExtension<VesperColors> {
   final Color textMuted;
   final Color vttBadge;
   final Color lrcBadge;
+  final Color spectrumGold;
+  final Color spectrumCoral;
+  final Color spectrumIndigo;
+  final Color spectrumCyan;
+
+  LinearGradient get spectrumLinear => LinearGradient(
+    colors: [spectrumCyan, spectrumIndigo, spectrumCoral, spectrumGold],
+  );
+
+  LinearGradient get spectrumVertical => LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [spectrumGold, spectrumCoral, spectrumIndigo, spectrumCyan],
+  );
 
   static const dark = VesperColors(
-    background: Color(0xFF0E1015),
-    surface: Color(0xFF161922),
-    surfaceElevated: Color(0xFF1E222E),
-    border: Color(0x14FFFFFF),
-    accent: Color(0xFFD9B382),
-    accentSoft: Color(0x26D9B382),
-    textPrimary: Color(0xFFF2EFE9),
-    textSecondary: Color(0xFF9EA5B4),
-    textMuted: Color(0xFF5D6474),
-    vttBadge: Color(0xFF8AB4B8),
-    lrcBadge: Color(0xFFD9B382),
+    background: Color(0xFF0D0E15),
+    surface: Color(0xFF141622),
+    surfaceElevated: Color(0xFF1B1E2E),
+    border: Color(0x18FFFFFF),
+    accent: Color(0xFFFFCA6B),
+    accentSoft: Color(0x22FFCA6B),
+    textPrimary: Color(0xFFF3F4F8),
+    textSecondary: Color(0xFFA0A5BA),
+    textMuted: Color(0xFF60667D),
+    vttBadge: Color(0xFF5BF0DB),
+    lrcBadge: Color(0xFFFFCA6B),
+    spectrumGold: Color(0xFFFFE58F),
+    spectrumCoral: Color(0xFFFF596B),
+    spectrumIndigo: Color(0xFF5B4AE6),
+    spectrumCyan: Color(0xFF58F0DB),
   );
 
   static const light = VesperColors(
-    background: Color(0xFFF6F3ED),
+    background: Color(0xFFF4F5F9),
     surface: Color(0xFFFFFFFF),
-    surfaceElevated: Color(0xFFEDE8DF),
-    border: Color(0x14000000),
-    accent: Color(0xFF9E7447),
-    accentSoft: Color(0x229E7447),
-    textPrimary: Color(0xFF1B1D24),
-    textSecondary: Color(0xFF5E6472),
-    textMuted: Color(0xFF9BA1AE),
-    vttBadge: Color(0xFF3E7B82),
-    lrcBadge: Color(0xFF9E7447),
+    surfaceElevated: Color(0xFFECEEF5),
+    border: Color(0x140D0E15),
+    accent: Color(0xFF4F46E5),
+    accentSoft: Color(0x1B4F46E5),
+    textPrimary: Color(0xFF131521),
+    textSecondary: Color(0xFF555B70),
+    textMuted: Color(0xFF8C92A8),
+    vttBadge: Color(0xFF0F8B8D),
+    lrcBadge: Color(0xFFD96B43),
+    spectrumGold: Color(0xFFF5B841),
+    spectrumCoral: Color(0xFFE84C63),
+    spectrumIndigo: Color(0xFF4F46E5),
+    spectrumCyan: Color(0xFF1BB8B2),
   );
 
   @override
@@ -69,6 +95,10 @@ class VesperColors extends ThemeExtension<VesperColors> {
     Color? textMuted,
     Color? vttBadge,
     Color? lrcBadge,
+    Color? spectrumGold,
+    Color? spectrumCoral,
+    Color? spectrumIndigo,
+    Color? spectrumCyan,
   }) {
     return VesperColors(
       background: background ?? this.background,
@@ -82,6 +112,10 @@ class VesperColors extends ThemeExtension<VesperColors> {
       textMuted: textMuted ?? this.textMuted,
       vttBadge: vttBadge ?? this.vttBadge,
       lrcBadge: lrcBadge ?? this.lrcBadge,
+      spectrumGold: spectrumGold ?? this.spectrumGold,
+      spectrumCoral: spectrumCoral ?? this.spectrumCoral,
+      spectrumIndigo: spectrumIndigo ?? this.spectrumIndigo,
+      spectrumCyan: spectrumCyan ?? this.spectrumCyan,
     );
   }
 
@@ -100,6 +134,10 @@ class VesperColors extends ThemeExtension<VesperColors> {
       textMuted: Color.lerp(textMuted, other.textMuted, t)!,
       vttBadge: Color.lerp(vttBadge, other.vttBadge, t)!,
       lrcBadge: Color.lerp(lrcBadge, other.lrcBadge, t)!,
+      spectrumGold: Color.lerp(spectrumGold, other.spectrumGold, t)!,
+      spectrumCoral: Color.lerp(spectrumCoral, other.spectrumCoral, t)!,
+      spectrumIndigo: Color.lerp(spectrumIndigo, other.spectrumIndigo, t)!,
+      spectrumCyan: Color.lerp(spectrumCyan, other.spectrumCyan, t)!,
     );
   }
 }
@@ -117,10 +155,10 @@ class VesperTheme {
     final colorScheme = ColorScheme(
       brightness: brightness,
       primary: palette.accent,
-      onPrimary: isDark ? const Color(0xFF14110C) : const Color(0xFFFFFFFF),
+      onPrimary: isDark ? const Color(0xFF0E0F17) : const Color(0xFFFFFFFF),
       secondary: palette.vttBadge,
-      onSecondary: isDark ? const Color(0xFF0E1415) : const Color(0xFFFFFFFF),
-      error: const Color(0xFFD66A6A),
+      onSecondary: isDark ? const Color(0xFF0D1417) : const Color(0xFFFFFFFF),
+      error: const Color(0xFFFF6B7A),
       onError: Colors.white,
       surface: palette.surface,
       onSurface: palette.textPrimary,
@@ -140,9 +178,9 @@ class VesperTheme {
         centerTitle: false,
         titleTextStyle: TextStyle(
           color: palette.textPrimary,
-          fontSize: 20,
+          fontSize: 19,
           fontWeight: FontWeight.w600,
-          letterSpacing: 0.4,
+          letterSpacing: 0.6,
         ),
       ),
       dividerTheme: DividerThemeData(
@@ -151,13 +189,13 @@ class VesperTheme {
         space: 1,
       ),
       sliderTheme: SliderThemeData(
-        activeTrackColor: palette.accent,
+        activeTrackColor: palette.spectrumCoral,
         inactiveTrackColor: palette.border,
-        thumbColor: palette.accent,
+        thumbColor: palette.spectrumGold,
         overlayColor: palette.accentSoft,
-        trackHeight: 2.5,
-        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5.5),
-        overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+        trackHeight: 2.2,
+        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
+        overlayShape: const RoundSliderOverlayShape(overlayRadius: 13),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: palette.surface,

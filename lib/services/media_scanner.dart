@@ -2,8 +2,10 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import '../models/audio_track.dart';
+import '../models/directory_playlist.dart';
 
-/// 本地音频与 VTT/LRC 台词扫描匹配器
+/// 本地音频与 VTT/LRC 台词扫描器：
+/// 保留原始文件夹划分，每个含音频的目录自动建立独立目录列表
 class MediaScanner {
   static const Set<String> audioExtensions = {
     '.mp3',
@@ -38,26 +40,30 @@ class MediaScanner {
     'jacket',
   ];
 
-  /// 扫描多个本地文件夹（支持子文件夹递归），自动匹配同名/语言后缀 .vtt 与 .lrc
-  static Future<List<AudioTrack>> scanDirectories(
+  /// 扫描多个根目录并保持实际目录结构，每个含音频的目录自动成为独立列表
+  static Future<List<DirectoryPlaylist>> scanDirectoryPlaylists(
     List<String> rootDirs, {
     Map<String, String> manualSubtitleMap = const {},
   }) async {
-    final seenPaths = <String>{};
-    final allTracks = <AudioTrack>[];
+    final seenDirPaths = <String>{};
+    final seenTrackPaths = <String>{};
+    final playlists = <DirectoryPlaylist>[];
 
     for (final root in rootDirs) {
       final dir = Directory(root);
       if (!await dir.exists()) continue;
-      final found = await _scanDirectoryRecursive(
+      await _collectDirPlaylistsRecursive(
         dir,
-        seenPaths: seenPaths,
+        rootPath: root,
+        rootName: p.basename(root),
+        seenDirPaths: seenDirPaths,
+        seenTrackPaths: seenTrackPaths,
         manualSubtitleMap: manualSubtitleMap,
+        output: playlists,
       );
-      allTracks.addAll(found);
     }
 
-    return allTracks;
+    return playlists;
   }
 
   /// 为单个独立选择的音频文件构造 AudioTrack（自动尝试同目录字幕匹配）
@@ -72,17 +78,17 @@ class MediaScanner {
     if (!audioExtensions.contains(ext)) return null;
 
     final parentDir = file.parent;
-    final siblingSubtitles = <File>[];
-    final siblingImages = <File>[];
+    final siblingSubtitles = <String>[];
+    final siblingImages = <String>[];
 
     try {
       await for (final entity in parentDir.list(followLinks: false)) {
         if (entity is! File) continue;
         final childExt = p.extension(entity.path).toLowerCase();
         if (subtitleExtensions.contains(childExt)) {
-          siblingSubtitles.add(entity);
+          siblingSubtitles.add(entity.path);
         } else if (imageExtensions.contains(childExt)) {
-          siblingImages.add(entity);
+          siblingImages.add(entity.path);
         }
       }
     } catch (_) {
@@ -92,7 +98,7 @@ class MediaScanner {
     final stat = await file.stat();
     final matched = matchSubtitlesForAudio(
       audioPath: filePath,
-      subtitleFiles: siblingSubtitles.map((e) => e.path).toList(),
+      subtitleFiles: siblingSubtitles,
       manualSubtitlePath: manualSubtitlePath,
     );
 
@@ -103,18 +109,22 @@ class MediaScanner {
       folderName: p.basename(parentDir.path),
       extension: ext.replaceFirst('.', '').toUpperCase(),
       subtitles: matched,
-      coverPath: _pickFolderCover(siblingImages.map((e) => e.path).toList()),
+      coverPath: _pickFolderCover(siblingImages),
       fileSizeBytes: stat.size,
     );
   }
 
-  static Future<List<AudioTrack>> _scanDirectoryRecursive(
+  static Future<void> _collectDirPlaylistsRecursive(
     Directory dir, {
-    required Set<String> seenPaths,
+    required String rootPath,
+    required String rootName,
+    required Set<String> seenDirPaths,
+    required Set<String> seenTrackPaths,
     required Map<String, String> manualSubtitleMap,
+    required List<DirectoryPlaylist> output,
     int depth = 0,
   }) async {
-    if (depth > 6) return const [];
+    if (depth > 6) return;
 
     final audioFiles = <File>[];
     final subtitlePaths = <String>[];
@@ -140,7 +150,7 @@ class MediaScanner {
         }
       }
     } catch (_) {
-      return const [];
+      return;
     }
 
     audioFiles.sort((a, b) => naturalCompare(
@@ -149,55 +159,76 @@ class MediaScanner {
     ));
     subDirs.sort((a, b) => naturalCompare(p.basename(a.path), p.basename(b.path)));
 
-    final coverPath = _pickFolderCover(imagePaths);
-    final folderName = p.basename(dir.path);
-    final tracks = <AudioTrack>[];
+    if (audioFiles.isNotEmpty && seenDirPaths.add(dir.path)) {
+      final coverPath = _pickFolderCover(imagePaths);
+      final folderName = p.basename(dir.path);
+      final tracks = <AudioTrack>[];
 
-    for (final file in audioFiles) {
-      if (!seenPaths.add(file.path)) continue;
-      final ext = p.extension(file.path).toLowerCase();
-      var fileSize = 0;
-      try {
-        fileSize = await file.length();
-      } catch (_) {}
+      for (final file in audioFiles) {
+        if (!seenTrackPaths.add(file.path)) continue;
+        final ext = p.extension(file.path).toLowerCase();
+        var fileSize = 0;
+        try {
+          fileSize = await file.length();
+        } catch (_) {}
 
-      final matched = matchSubtitlesForAudio(
-        audioPath: file.path,
-        subtitleFiles: subtitlePaths,
-        manualSubtitlePath: manualSubtitleMap[file.path],
-      );
+        final matched = matchSubtitlesForAudio(
+          audioPath: file.path,
+          subtitleFiles: subtitlePaths,
+          manualSubtitlePath: manualSubtitleMap[file.path],
+        );
 
-      tracks.add(
-        AudioTrack(
-          path: file.path,
-          title: p.basenameWithoutExtension(file.path),
-          folderPath: dir.path,
-          folderName: folderName,
-          extension: ext.replaceFirst('.', '').toUpperCase(),
-          subtitles: matched,
-          coverPath: coverPath,
-          fileSizeBytes: fileSize,
-        ),
-      );
+        tracks.add(
+          AudioTrack(
+            path: file.path,
+            title: p.basenameWithoutExtension(file.path),
+            folderPath: dir.path,
+            folderName: folderName,
+            extension: ext.replaceFirst('.', '').toUpperCase(),
+            subtitles: matched,
+            coverPath: coverPath,
+            fileSizeBytes: fileSize,
+          ),
+        );
+      }
+
+      if (tracks.isNotEmpty) {
+        final rel = p.relative(dir.path, from: rootPath);
+        final relativePath = rel == '.'
+            ? rootName
+            : '$rootName / ${rel.replaceAll(r'\', '/').split('/').join(' / ')}';
+
+        output.add(
+          DirectoryPlaylist(
+            directoryPath: dir.path,
+            name: folderName,
+            relativePath: relativePath,
+            rootPath: rootPath,
+            tracks: tracks,
+            coverPath: coverPath,
+          ),
+        );
+      }
     }
 
     for (final sub in subDirs) {
-      final nested = await _scanDirectoryRecursive(
+      await _collectDirPlaylistsRecursive(
         sub,
-        seenPaths: seenPaths,
+        rootPath: rootPath,
+        rootName: rootName,
+        seenDirPaths: seenDirPaths,
+        seenTrackPaths: seenTrackPaths,
         manualSubtitleMap: manualSubtitleMap,
+        output: output,
         depth: depth + 1,
       );
-      tracks.addAll(nested);
     }
-
-    return tracks;
   }
 
   /// 匹配同一音频对应的 VTT/LRC 台词文件：
   /// 1. 手动绑定的台词优先
   /// 2. 精确同名（`track01.vtt`, `track01.lrc`）
-  /// 3. 双后缀名（`track01.mp3.vtt`, `track01.wav.lrc` — Whisper/音声常见）
+  /// 3. 双后缀名（`track01.mp3.vtt`, `track01.wav.lrc`）
   /// 4. 语言/版本后缀（`track01.zh.vtt`, `track01.ja.lrc`, `track01_cn.vtt`）
   static List<SubtitleCandidate> matchSubtitlesForAudio({
     required String audioPath,
@@ -288,9 +319,12 @@ class MediaScanner {
   /// 自然排序比较器：保证 Track 2 排在 Track 10 前面
   static int naturalCompare(String a, String b) {
     final tokenReg = RegExp(r'(\d+|\D+)');
-    final aTokens = tokenReg.allMatches(a.toLowerCase()).map((m) => m.group(0)!).toList();
-    final bTokens = tokenReg.allMatches(b.toLowerCase()).map((m) => m.group(0)!).toList();
-    final len = aTokens.length < bTokens.length ? aTokens.length : bTokens.length;
+    final aTokens =
+        tokenReg.allMatches(a.toLowerCase()).map((m) => m.group(0)!).toList();
+    final bTokens =
+        tokenReg.allMatches(b.toLowerCase()).map((m) => m.group(0)!).toList();
+    final len =
+        aTokens.length < bTokens.length ? aTokens.length : bTokens.length;
 
     for (var i = 0; i < len; i++) {
       final ta = aTokens[i];

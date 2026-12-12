@@ -4,6 +4,7 @@ import '../models/playlist.dart';
 import '../state/vesper_controller.dart';
 import '../theme/vesper_theme.dart';
 import 'widgets/player_sheets.dart';
+import 'widgets/spectral_artwork.dart';
 import 'widgets/track_tile.dart';
 
 /// 自定义播放列表页：跨目录收藏、新建/重命名/删除、拖拽排序
@@ -122,17 +123,12 @@ class PlaylistsPage extends StatelessWidget {
                       ),
                       child: Row(
                         children: [
-                          Container(
-                            width: 42,
-                            height: 42,
-                            decoration: BoxDecoration(
-                              color: c.accentSoft,
-                              borderRadius: BorderRadius.circular(11),
-                            ),
-                            child: Icon(
-                              Icons.queue_music_rounded,
-                              color: c.accent,
-                              size: 20,
+                          SizedBox(
+                            width: 44,
+                            height: 44,
+                            child: SpectralArtwork(
+                              seed: pl.id,
+                              borderRadius: 11,
                             ),
                           ),
                           const SizedBox(width: 14),

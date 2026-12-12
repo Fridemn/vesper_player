@@ -7,15 +7,17 @@ import 'package:path/path.dart' as p;
 import 'package:permission_handler/permission_handler.dart';
 
 import '../models/audio_track.dart';
+import '../models/directory_playlist.dart';
 import '../models/playback_settings.dart';
 import '../models/playlist.dart';
 import '../models/subtitle_cue.dart';
 import '../services/audio_handler.dart';
+import '../services/chinese_converter.dart';
 import '../services/media_scanner.dart';
 import '../services/storage_service.dart';
 import '../services/subtitle_parser.dart';
 
-/// 应用核心状态控制器：协调本地曲库、台词同步、后台播放、歌单与睡眠定时
+/// 应用核心状态控制器：协调按目录自动划分的曲库、繁转简台词同步、后台播放、自定义列表与睡眠定时
 class VesperController extends ChangeNotifier {
   VesperController({
     required StorageService storage,
@@ -32,36 +34,46 @@ class VesperController extends ChangeNotifier {
   ThemeMode _themeMode = ThemeMode.dark;
   ThemeMode get themeMode => _themeMode;
 
-  // --- 曲库与目录 ---
+  // --- 根目录与按目录自动划分的列表 ---
   List<String> _folders = [];
   List<String> _standaloneFiles = [];
-  List<AudioTrack> _libraryTracks = [];
+  List<DirectoryPlaylist> _directoryPlaylists = [];
+  Map<String, AudioTrack> _trackIndexByPath = {};
   Map<String, String> _manualSubtitles = {};
   Map<String, int> _trackPositionsMs = {};
   Map<String, int> _subtitleOffsetsMs = {};
   bool _isScanning = false;
-  String? _selectedFolderFilter;
+  String? _selectedRootFilter;
   String _searchQuery = '';
 
   List<String> get folders => List.unmodifiable(_folders);
-  List<AudioTrack> get libraryTracks => List.unmodifiable(_libraryTracks);
+  List<DirectoryPlaylist> get directoryPlaylists =>
+      List.unmodifiable(_directoryPlaylists);
+  int get totalTrackCount => _trackIndexByPath.length;
   bool get isScanning => _isScanning;
-  String? get selectedFolderFilter => _selectedFolderFilter;
+  String? get selectedRootFilter => _selectedRootFilter;
   String get searchQuery => _searchQuery;
 
-  List<AudioTrack> get filteredLibraryTracks {
-    return _libraryTracks.where((track) {
-      if (_selectedFolderFilter != null &&
-          !track.folderPath.startsWith(_selectedFolderFilter!)) {
+  List<DirectoryPlaylist> get filteredDirectoryPlaylists {
+    final q = _searchQuery.toLowerCase();
+    return _directoryPlaylists.where((dp) {
+      if (_selectedRootFilter != null && dp.rootPath != _selectedRootFilter) {
         return false;
       }
-      if (_searchQuery.isNotEmpty) {
-        final q = _searchQuery.toLowerCase();
-        return track.title.toLowerCase().contains(q) ||
-            track.folderName.toLowerCase().contains(q);
+      if (q.isEmpty) return true;
+      if (dp.name.toLowerCase().contains(q) ||
+          dp.relativePath.toLowerCase().contains(q)) {
+        return true;
       }
-      return true;
+      return dp.tracks.any((t) => t.title.toLowerCase().contains(q));
     }).toList();
+  }
+
+  DirectoryPlaylist? findDirectoryPlaylist(String directoryPath) {
+    for (final dp in _directoryPlaylists) {
+      if (dp.directoryPath == directoryPath) return dp;
+    }
+    return null;
   }
 
   // --- 播放队列与状态 ---
@@ -90,7 +102,8 @@ class VesperController extends ChangeNotifier {
   bool get loopCurrentCue => _loopCurrentCue;
   String? get lastError => _lastError;
 
-  // --- 台词状态 ---
+  // --- 台词状态（保留原始解析文档，支持即时切换繁转简） ---
+  SubtitleDocument _rawSubtitleDoc = SubtitleDocument.empty;
   SubtitleDocument _subtitleDoc = SubtitleDocument.empty;
   SubtitleCandidate? _activeSubtitleCandidate;
   int _activeCueIndex = -1;
@@ -154,22 +167,30 @@ class VesperController extends ChangeNotifier {
     _playbackMode = _storage.loadPlaybackMode();
     _speed = _storage.loadPlaybackSpeed();
 
+    // 预加载离线繁转简 OpenCC 词典
+    try {
+      await OfflineChineseConverter.instance.ensureLoaded();
+    } catch (_) {}
+
     await rescanLibrary();
 
-    // 恢复上次收听曲目（不自动播放，静候用户点击）
+    // 恢复上次收听曲目及其所在目录的独立队列（绝不混入其他目录）
     final lastPath = _storage.loadLastTrackPath();
-    if (lastPath != null && _libraryTracks.isNotEmpty) {
-      final idx = _libraryTracks.indexWhere((t) => t.path == lastPath);
-      if (idx != -1) {
-        _queue = List<AudioTrack>.from(_libraryTracks);
-        _queueIndex = idx;
-        final track = _queue[idx];
-        final savedMs = _trackPositionsMs[track.path] ?? 0;
-        await _loadTrackInternal(
-          track,
-          autoPlay: false,
-          initialPosition: Duration(milliseconds: savedMs),
-        );
+    if (lastPath != null) {
+      for (final dp in _directoryPlaylists) {
+        final idx = dp.tracks.indexWhere((t) => t.path == lastPath);
+        if (idx != -1) {
+          _queue = List<AudioTrack>.from(dp.tracks);
+          _queueIndex = idx;
+          final track = _queue[idx];
+          final savedMs = _trackPositionsMs[track.path] ?? 0;
+          await _loadTrackInternal(
+            track,
+            autoPlay: false,
+            initialPosition: Duration(milliseconds: savedMs),
+          );
+          break;
+        }
       }
     }
 
@@ -220,7 +241,6 @@ class VesperController extends ChangeNotifier {
   Future<bool> ensureStoragePermission() async {
     if (!Platform.isAndroid) return true;
 
-    // Android 11+ 读取同目录 .vtt/.lrc 文本需要管理外部存储权限
     if (await Permission.manageExternalStorage.isGranted) {
       return true;
     }
@@ -230,7 +250,6 @@ class VesperController extends ChangeNotifier {
       return true;
     }
 
-    // 回退尝试基础音频/存储权限
     final audioStatus = await Permission.audio.request();
     if (audioStatus.isGranted) return true;
 
@@ -238,15 +257,10 @@ class VesperController extends ChangeNotifier {
     return storageStatus.isGranted;
   }
 
-  Future<bool> hasAllFilesPermission() async {
-    if (!Platform.isAndroid) return true;
-    return Permission.manageExternalStorage.isGranted;
-  }
-
   Future<String?> addDirectory() async {
     await ensureStoragePermission();
     final selectedDir = await FilePicker.platform.getDirectoryPath(
-      dialogTitle: '选择本地音频目录',
+      dialogTitle: '选择本地音频根目录',
     );
     if (selectedDir == null || selectedDir.isEmpty) return null;
 
@@ -260,14 +274,13 @@ class VesperController extends ChangeNotifier {
 
   Future<void> removeDirectory(String dirPath) async {
     _folders.remove(dirPath);
-    if (_selectedFolderFilter == dirPath) {
-      _selectedFolderFilter = null;
+    if (_selectedRootFilter == dirPath) {
+      _selectedRootFilter = null;
     }
     await _storage.saveFolders(_folders);
     await rescanLibrary();
   }
 
-  /// 支持无全盘权限时直接单选音频文件导入
   Future<int> importAudioFiles() async {
     final result = await FilePicker.platform.pickFiles(
       allowMultiple: true,
@@ -298,13 +311,18 @@ class VesperController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final scanned = await MediaScanner.scanDirectories(
+      final scannedGroups = await MediaScanner.scanDirectoryPlaylists(
         _folders,
         manualSubtitleMap: _manualSubtitles,
       );
 
-      final existingPaths = scanned.map((e) => e.path).toSet();
-      final extras = <AudioTrack>[];
+      final existingPaths = <String>{
+        for (final g in scannedGroups)
+          for (final t in g.tracks) t.path,
+      };
+
+      // 单文件导入也按其所在目录归组，绝不混入大杂烩列表
+      final standaloneByDir = <String, List<AudioTrack>>{};
       for (final filePath in _standaloneFiles) {
         if (existingPaths.contains(filePath)) continue;
         final track = await MediaScanner.buildTrackFromFile(
@@ -312,16 +330,35 @@ class VesperController extends ChangeNotifier {
           manualSubtitlePath: _manualSubtitles[filePath],
         );
         if (track != null) {
-          extras.add(track);
+          standaloneByDir.putIfAbsent(track.folderPath, () => []).add(track);
         }
       }
 
-      _libraryTracks = [...scanned, ...extras];
+      final extraGroups = <DirectoryPlaylist>[];
+      for (final entry in standaloneByDir.entries) {
+        final tracks = entry.value
+          ..sort((a, b) => MediaScanner.naturalCompare(a.title, b.title));
+        final folderName = p.basename(entry.key);
+        extraGroups.add(
+          DirectoryPlaylist(
+            directoryPath: entry.key,
+            name: folderName,
+            relativePath: folderName,
+            rootPath: entry.key,
+            tracks: tracks,
+            coverPath: tracks.first.coverPath,
+          ),
+        );
+      }
 
-      // 同步更新当前队列里对应的曲目元数据（如新匹配的台词）
+      _directoryPlaylists = [...scannedGroups, ...extraGroups];
+      _trackIndexByPath = {
+        for (final g in _directoryPlaylists)
+          for (final t in g.tracks) t.path: t,
+      };
+
       if (_queue.isNotEmpty) {
-        final byPath = {for (final t in _libraryTracks) t.path: t};
-        _queue = _queue.map((t) => byPath[t.path] ?? t).toList();
+        _queue = _queue.map((t) => _trackIndexByPath[t.path] ?? t).toList();
       }
     } finally {
       _isScanning = false;
@@ -329,8 +366,8 @@ class VesperController extends ChangeNotifier {
     }
   }
 
-  void setFolderFilter(String? folderPath) {
-    _selectedFolderFilter = folderPath;
+  void setRootFilter(String? rootPath) {
+    _selectedRootFilter = rootPath;
     notifyListeners();
   }
 
@@ -341,17 +378,27 @@ class VesperController extends ChangeNotifier {
 
   // ==================== 播放与台词控制 ====================
 
+  Future<void> playDirectoryPlaylist(
+    DirectoryPlaylist dirPlaylist, {
+    int startIndex = 0,
+    bool resumeSavedPosition = true,
+  }) async {
+    if (dirPlaylist.tracks.isEmpty) return;
+    final idx = startIndex.clamp(0, dirPlaylist.tracks.length - 1);
+    await playTrack(
+      dirPlaylist.tracks[idx],
+      fromQueue: dirPlaylist.tracks,
+      resumeSavedPosition: resumeSavedPosition,
+    );
+  }
+
   Future<void> playTrack(
     AudioTrack track, {
-    List<AudioTrack>? fromQueue,
+    required List<AudioTrack> fromQueue,
     bool resumeSavedPosition = true,
   }) async {
     final targetQueue =
-        fromQueue != null && fromQueue.isNotEmpty
-            ? List<AudioTrack>.from(fromQueue)
-            : List<AudioTrack>.from(
-                _libraryTracks.isNotEmpty ? _libraryTracks : [track],
-              );
+        fromQueue.isNotEmpty ? List<AudioTrack>.from(fromQueue) : [track];
 
     var index = targetQueue.indexWhere((t) => t.path == track.path);
     if (index == -1) {
@@ -364,11 +411,13 @@ class VesperController extends ChangeNotifier {
     _loopCurrentCue = false;
     _lockedLoopCueIndex = null;
 
-    final savedMs = resumeSavedPosition ? (_trackPositionsMs[track.path] ?? 0) : 0;
+    final savedMs =
+        resumeSavedPosition ? (_trackPositionsMs[track.path] ?? 0) : 0;
     await _loadTrackInternal(
       track,
       autoPlay: true,
-      initialPosition: savedMs > 2000 ? Duration(milliseconds: savedMs) : Duration.zero,
+      initialPosition:
+          savedMs > 2000 ? Duration(milliseconds: savedMs) : Duration.zero,
     );
   }
 
@@ -386,7 +435,6 @@ class VesperController extends ChangeNotifier {
 
     await _storage.saveLastTrackPath(track.path);
 
-    // 并行加载台词文档
     final subtitleFuture = _loadSubtitleForTrack(track);
 
     try {
@@ -398,7 +446,6 @@ class VesperController extends ChangeNotifier {
       );
       if (dur != null) {
         _duration = dur;
-        // 如果保存的进度已接近结尾（剩余不足 3 秒），自动从头开始
         if (initialPosition > Duration.zero &&
             dur - initialPosition < const Duration(seconds: 3)) {
           await _audio.seek(Duration.zero);
@@ -421,15 +468,32 @@ class VesperController extends ChangeNotifier {
     final candidate = preferred ?? track.primarySubtitle;
     if (candidate == null) {
       _activeSubtitleCandidate = null;
+      _rawSubtitleDoc = SubtitleDocument.empty;
       _subtitleDoc = SubtitleDocument.empty;
       return;
     }
 
     _activeSubtitleCandidate = candidate;
     try {
-      _subtitleDoc = await SubtitleParser.parseFile(candidate.path);
+      _rawSubtitleDoc = await SubtitleParser.parseFile(candidate.path);
+      _applySubtitleTransform();
     } catch (_) {
+      _rawSubtitleDoc = SubtitleDocument.empty;
       _subtitleDoc = SubtitleDocument.empty;
+    }
+  }
+
+  void _applySubtitleTransform() {
+    if (_rawSubtitleDoc.isEmpty) {
+      _subtitleDoc = SubtitleDocument.empty;
+      return;
+    }
+    if (_subtitleStyle.convertTraditionalToSimplified &&
+        OfflineChineseConverter.instance.isLoaded) {
+      _subtitleDoc =
+          OfflineChineseConverter.instance.convertDocument(_rawSubtitleDoc);
+    } else {
+      _subtitleDoc = _rawSubtitleDoc;
     }
   }
 
@@ -443,7 +507,6 @@ class VesperController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 为当前曲目手动挑选外部 .vtt / .lrc 台词文件并记住关联
   Future<bool> pickExternalSubtitleForCurrentTrack() async {
     final track = currentTrack;
     if (track == null) return false;
@@ -467,17 +530,22 @@ class VesperController extends ChangeNotifier {
       isManual: true,
     );
 
-    // 更新当前轨道的候选列表
     final updatedSubtitles = [
       candidate,
       ...track.subtitles.where((s) => s.path != subPath),
     ];
     final updatedTrack = track.copyWith(subtitles: updatedSubtitles);
     _queue[_queueIndex] = updatedTrack;
-    final libIdx = _libraryTracks.indexWhere((t) => t.path == track.path);
-    if (libIdx != -1) {
-      _libraryTracks[libIdx] = updatedTrack;
-    }
+    _trackIndexByPath[track.path] = updatedTrack;
+
+    // 同步更新目录列表内该曲目
+    _directoryPlaylists = _directoryPlaylists.map((dp) {
+      final idx = dp.tracks.indexWhere((t) => t.path == track.path);
+      if (idx == -1) return dp;
+      final nextTracks = List<AudioTrack>.from(dp.tracks);
+      nextTracks[idx] = updatedTrack;
+      return dp.copyWith(tracks: nextTracks);
+    }).toList();
 
     await _loadSubtitleForTrack(updatedTrack, preferred: candidate);
     _updateActiveCueForPosition(_position);
@@ -487,8 +555,8 @@ class VesperController extends ChangeNotifier {
 
   Future<void> togglePlayPause() async {
     if (currentTrack == null) {
-      if (_libraryTracks.isNotEmpty) {
-        await playTrack(_libraryTracks.first);
+      if (_directoryPlaylists.isNotEmpty) {
+        await playDirectoryPlaylist(_directoryPlaylists.first);
       }
       return;
     }
@@ -509,7 +577,6 @@ class VesperController extends ChangeNotifier {
 
   Future<void> seekBy(Duration delta) => seek(_position + delta);
 
-  /// 精准跳转到指定台词句开头（对应夜莺的核心句首对齐定位）
   Future<void> seekToCue(int index, {bool autoPlay = false}) async {
     if (index < 0 || index >= _subtitleDoc.cues.length) return;
     final cue = _subtitleDoc.cues[index];
@@ -537,7 +604,6 @@ class VesperController extends ChangeNotifier {
       await seekToCue(0);
       return;
     }
-    // 如果已经播放进本句超过 1.8 秒，先回到本句句首；否则跳上一句
     final currentCue = _subtitleDoc.cues[currentIdx];
     final effectivePos =
         _position + Duration(milliseconds: currentSubtitleOffsetMs);
@@ -695,8 +761,15 @@ class VesperController extends ChangeNotifier {
   }
 
   Future<void> updateSubtitleStyle(SubtitleStyleSettings style) async {
+    final t2sChanged =
+        style.convertTraditionalToSimplified !=
+        _subtitleStyle.convertTraditionalToSimplified;
     _subtitleStyle = style;
     await _storage.saveSubtitleStyle(style);
+    if (t2sChanged) {
+      _applySubtitleTransform();
+      _updateActiveCueForPosition(_position);
+    }
     notifyListeners();
   }
 
@@ -790,7 +863,10 @@ class VesperController extends ChangeNotifier {
     return true;
   }
 
-  Future<void> removeTrackFromPlaylist(String playlistId, String trackPath) async {
+  Future<void> removeTrackFromPlaylist(
+    String playlistId,
+    String trackPath,
+  ) async {
     final idx = _playlists.indexWhere((p) => p.id == playlistId);
     if (idx == -1) return;
     final list = _playlists[idx];
@@ -824,10 +900,9 @@ class VesperController extends ChangeNotifier {
   }
 
   List<AudioTrack> resolvePlaylistTracks(UserPlaylist playlist) {
-    final byPath = {for (final t in _libraryTracks) t.path: t};
     final result = <AudioTrack>[];
     for (final path in playlist.trackPaths) {
-      final track = byPath[path];
+      final track = _trackIndexByPath[path];
       if (track != null) {
         result.add(track);
       }
@@ -862,8 +937,9 @@ class VesperController extends ChangeNotifier {
     }
 
     final cue = _subtitleDoc.cues[idx];
-    final nextStart =
-        idx + 1 < _subtitleDoc.cues.length ? _subtitleDoc.cues[idx + 1].start : null;
+    final nextStart = idx + 1 < _subtitleDoc.cues.length
+        ? _subtitleDoc.cues[idx + 1].start
+        : null;
     final endBoundary = cue.end ?? nextStart;
     if (endBoundary == null) return;
 

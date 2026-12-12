@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="48%" r="62%">
+      <stop offset="0%" stop-color="#1A1B2E"/>
+      <stop offset="65%" stop-color="#10111A"/>
+      <stop offset="100%" stop-color="#0B0C13"/>
+    </radialGradient>
+
+    <linearGradient id="spectrumMain" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFF2B2"/>
+      <stop offset="18%" stop-color="#FFCA61"/>
+      <stop offset="40%" stop-color="#FF5568"/>
+      <stop offset="66%" stop-color="#5B4AE6"/>
+      <stop offset="88%" stop-color="#3BA7F0"/>
+      <stop offset="100%" stop-color="#5DF4DE"/>
+    </linearGradient>
+
+    <linearGradient id="spectrumSoft" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFE082" stop-opacity="0.82"/>
+      <stop offset="38%" stop-color="#F24E6E" stop-opacity="0.72"/>
+      <stop offset="72%" stop-color="#4A52E8" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#56F0DA" stop-opacity="0.88"/>
+    </linearGradient>
+
+    <linearGradient id="rimStroke" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFF6CC" stop-opacity="0.85"/>
+      <stop offset="45%" stop-color="#FF7885" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#7DF9E8" stop-opacity="0.75"/>
+    </linearGradient>
+
+    <radialGradient id="ambientHalo" cx="56%" cy="50%" r="44%">
+      <stop offset="0%" stop-color="#FF5E6C" stop-opacity="0.16"/>
+      <stop offset="55%" stop-color="#5B4AE6" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#0B0C13" stop-opacity="0"/>
+    </radialGradient>
+
+    <filter id="softGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="12" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Deep matte obsidian background -->
+  <rect width="512" height="512" rx="112" fill="url(#bgGlow)"/>
+  <rect width="512" height="512" rx="112" fill="url(#ambientHalo)"/>
+
+  <!-- Layered translucent spectral sound-phase discs (Nucleo-inspired geometry) -->
+  <g transform="translate(-8, 0)">
+    <!-- Back resonance slice 1 -->
+    <ellipse cx="196" cy="256" rx="108" ry="122" fill="url(#spectrumSoft)" opacity="0.22"/>
+    <!-- Resonance slice 2 -->
+    <ellipse cx="228" cy="256" rx="100" ry="126" fill="url(#spectrumSoft)" opacity="0.34"/>
+    <!-- Resonance slice 3 -->
+    <ellipse cx="262" cy="256" rx="90" ry="130" fill="url(#spectrumMain)" opacity="0.52"/>
+    <!-- Resonance slice 4 -->
+    <ellipse cx="298" cy="256" rx="74" ry="132" fill="url(#spectrumMain)" opacity="0.72"/>
+    <!-- Focal luminous prism blade / sound crest -->
+    <ellipse cx="334" cy="256" rx="44" ry="132" fill="url(#spectrumMain)" opacity="0.92" filter="url(#softGlow)"/>
+    <ellipse cx="334" cy="256" rx="44" ry="132" fill="none" stroke="url(#rimStroke)" stroke-width="2.5"/>
+    <!-- Final razor wave crest -->
+    <ellipse cx="366" cy="256" rx="14" ry="122" fill="url(#spectrumMain)" opacity="0.88"/>
+  </g>
+</svg>

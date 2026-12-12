@@ -90,9 +90,9 @@ class _HomeShellState extends State<HomeShell> {
                 child: Row(
                   children: [
                     _NavTabItem(
-                      icon: Icons.library_music_outlined,
-                      activeIcon: Icons.library_music_rounded,
-                      label: '曲库',
+                      icon: Icons.folder_outlined,
+                      activeIcon: Icons.folder_rounded,
+                      label: '目录',
                       selected: _tabIndex == 0,
                       onTap: () => setState(() => _tabIndex = 0),
                     ),
